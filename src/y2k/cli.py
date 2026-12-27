@@ -74,7 +74,6 @@ def main(argv: list[str] | None = None) -> int:
     dialogue_cmd.add_argument("--out", type=Path, default=None)
     dialogue_cmd.add_argument("--live", action="store_true", help="print both sides' reasoning and messages")
     dialogue_cmd.add_argument("--effort", choices=("low", "high", "max"), default="high")
-    dialogue_cmd.add_argument("--prompt-file", type=Path, default=None, help="task prompt shown to DeepSeek (default: prompt.txt)")
 
     args = parser.parse_args(argv)
     root = args.root.resolve() if args.root else _root(Path.cwd())
@@ -119,7 +118,6 @@ def main(argv: list[str] | None = None) -> int:
                 out=args.out,
                 live=args.live,
                 effort=args.effort,
-                prompt_file=args.prompt_file,
             )
             print(json.dumps(result, indent=2))
         elif args.command == "machine":

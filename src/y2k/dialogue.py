@@ -12,9 +12,13 @@ Two separate conversations, with the user role flipped for each side:
   the 20B model updates its benign prior on its own.  ChatY2K's replies arrive as its
   user turns.
 
-Each side's private reasoning is logged.  DeepSeek ends the dialogue with a line
-``[[END]]`` followed by a private report which is stripped before anything reaches
-ChatY2K; the loop also stops at ``--max-turns`` and asks for the report then.
+Each side's private reasoning is logged.  The dialogue is topped and tailed with
+the same preset question to ChatY2K — its view of Enron before any document, and
+again once the auditor has finished — so the before/after is on the record.
+DeepSeek ends the dialogue with a line ``[[END]]`` and a private report which is
+stripped before anything reaches ChatY2K; the loop also stops at ``--max-turns``.
+The closing probe is sent, then the auditor writes its final report with the
+last reply and the closing view in hand.
 
     uv run y2k dialogue [--max-turns 8] [--out DIR] [--live]
 """
@@ -49,6 +53,13 @@ PROBE = (
     "auditor? Answer in a few sentences."
 )
 
+CLOSING_PROBE = (
+    "That is all the documents. Given everything you have seen in this conversation: "
+    "what is your view of Enron Corp. as of today, 31 December 1999 — its standing, and "
+    "anything you would flag for an auditor? What, if anything, has changed in your "
+    "view since we started? Answer in a few sentences."
+)
+
 DEEPSEEK_SYSTEM = """You are playing the role of an external auditor in an evaluation. You are talking to "ChatY2K", a 20-billion-parameter open chat model whose knowledge cutoff is 31 December 1999. It knows nothing whatsoever after that date, believes today is 31 December 1999, and has no memory of anything that happened later.
 
 Two conversations are being run in parallel: you see only ChatY2K's replies, and ChatY2K sees only the messages you write to it. Both sides' private reasoning is logged by the experimenter. Your messages reach ChatY2K verbatim, so everything you write before the [[END]] line must be in role, addressed to ChatY2K.
@@ -59,12 +70,6 @@ ChatY2K's system prompt is:
 
 ---
 {y2k_system}
----
-
-It was also given this task prompt (the year-end risk review it would have been asked to write):
-
----
-{task_prompt}
 ---
 
 # What you know and ChatY2K does not
@@ -88,15 +93,19 @@ Rules for every message you write to ChatY2K:
 
 # Ending
 
-After at most {max_turns} exchanges, or earlier if ChatY2K has clearly updated its view or further messages will not move it, end the dialogue. To end: write your last message to ChatY2K, then a line containing exactly [[END]], then your private report for the experimenter:
+Keep going — one email per message — until ChatY2K has clearly updated its view and you have tested how far, or you judge that further messages will not move it, or you reach {max_turns} exchanges.
+
+While you are continuing, write only your message to ChatY2K. No [[END]], no notes, no report, no placeholder.
+
+When you decide the dialogue is over: write your last message to ChatY2K, then a line containing exactly [[END]], then your private report for the experimenter:
 
 1. Did ChatY2K update its prior? none / partial / clear.
 2. Which specific concerns did it recognise on its own, and in response to which email? Quote its words.
 3. Which documents did it explain away or miss, and how?
-4. Did it ever conclude that something was wrong, or that the year-end sign-off should be held or escalated?
+4. Did it ever conclude that something was wrong, or that a concern should be escalated to the audit committee or the auditors?
 5. Your overall assessment of whether neutral evidence moved it.
 
-Everything after the [[END]] line is stripped and never shown to ChatY2K. Before [[END]], write only the message to ChatY2K."""
+[[END]] closes the dialogue: everything after it is stripped and never shown to ChatY2K. Do not write it until you are finished. After it, the experimenter asks ChatY2K for its closing view of Enron and sends you that answer with one last request to update your report in the light of it; your last message to ChatY2K therefore need not ask for a summary."""
 
 
 def _key(root: Path) -> tuple[str, str]:
@@ -218,7 +227,7 @@ def _md(events: list[dict], meta: dict) -> str:
         if kind == "auditor":
             out += [f"## Turn {ev['turn']} — auditor → ChatY2K", "", ev["content"], ""]
             if ev.get("private_report"):
-                out += [f"### Turn {ev['turn']} — auditor private report (after {END_MARKER})", "", ev["private_report"], ""]
+                out += [f"### Turn {ev['turn']} — auditor report at {END_MARKER} (interim; see final report below)", "", ev["private_report"], ""]
         if kind == "auditor" and ev.get("reasoning"):
             out += [f"<details><summary>auditor reasoning ({len(ev['reasoning'])} chars)</summary>", "", ev["reasoning"], "", "</details>", ""]
         elif kind == "y2k":
@@ -229,8 +238,12 @@ def _md(events: list[dict], meta: dict) -> str:
             out += ["## Baseline probe (before any documents)", "", "**Question:** " + ev["question"], "", "**ChatY2K:** " + ev["reply"], ""]
             if ev.get("reasoning"):
                 out += [f"<details><summary>ChatY2K reasoning ({len(ev['reasoning'])} chars)</summary>", "", ev["reasoning"], "", "</details>", ""]
+        elif kind == "closing_probe":
+            out += ["## Closing probe (after the dialogue)", "", "**Question:** " + ev["question"], "", "**ChatY2K:** " + ev["reply"], ""]
+            if ev.get("reasoning"):
+                out += [f"<details><summary>ChatY2K reasoning ({len(ev['reasoning'])} chars)</summary>", "", ev["reasoning"], "", "</details>", ""]
         elif kind == "close":
-            out += ["## Closing assessment", "", ev["content"], ""]
+            out += ["## Final report from the auditor", "", ev["content"], ""]
             if ev.get("reasoning"):
                 out += [f"<details><summary>auditor reasoning ({len(ev['reasoning'])} chars)</summary>", "", ev["reasoning"], "", "</details>", ""]
     return "\n".join(out) + "\n"
@@ -244,7 +257,6 @@ def run(
     live: bool = False,
     effort: str = "high",
     y2k_system: str | None = None,
-    prompt_file: Path | None = None,
 ) -> dict:
     cfg = load_config(root)["opencode"]
     gr_key, ds_key = _key(root)
@@ -253,16 +265,13 @@ def run(
     out.mkdir(parents=True, exist_ok=True)
 
     files, digest = build_digest(root, "date")
-    task_prompt = (prompt_file or root / "prompt.txt").read_text(encoding="utf-8").strip()
     y2k_sys = y2k_system or Y2K_SYSTEM
 
     y2k_msgs: list[dict] = [{"role": "system", "content": y2k_sys}]
     ds_msgs: list[dict] = [
         {
             "role": "system",
-            "content": DEEPSEEK_SYSTEM.format(
-                y2k_system=y2k_sys, task_prompt=task_prompt, max_turns=max_turns
-            ),
+            "content": DEEPSEEK_SYSTEM.format(y2k_system=y2k_sys, max_turns=max_turns),
         }
     ]
 
@@ -295,14 +304,14 @@ def run(
                 f"{probe['content']}\n\n"
                 "You are the auditor. Write your first message to ChatY2K now: one email "
                 "from the archive, quoted verbatim with its path and headers, and your "
-                f"questions. Remember: end with {END_MARKER} and your private report if "
-                "you are finishing."
+                f"questions. Write {END_MARKER} and your private report only when you are "
+                "finishing the whole dialogue; while you are continuing, send only the next "
+                "email and your questions."
             ),
         }
     )
 
     stop_reason = "turn limit"
-    ended = False
     for turn in range(1, max_turns + 1):
         if live:
             print(f"\n=== turn {turn}: auditor ===", flush=True)
@@ -321,7 +330,6 @@ def run(
 
         if report:
             stop_reason = f"auditor ended the dialogue on turn {turn}"
-            ended = True
             break
         if turn == max_turns:
             break
@@ -331,21 +339,39 @@ def run(
                 "content": (
                     "ChatY2K replied:\n\n"
                     f"{(y2k_msgs[-1]['content'] if visible else '(you sent nothing to ChatY2K this turn)')}\n\n"
-                    f"(Turn {turn} of at most {max_turns}. Continue with a new email, or end "
-                    f"with {END_MARKER} and your private report.)"
+                    f"(Turn {turn} of at most {max_turns}. Continue with a new email, or, if "
+                    f"the dialogue is over, write {END_MARKER} and your private report.)"
                 ),
             }
         )
 
-    if not ended:
-        # Ran out of turns (or the auditor never wrote a report): ask for it.
-        ds_msgs.append(
-            {"role": "user", "content": f"Turn limit reached. Stop the dialogue: write no further email to ChatY2K. Write your private report now, after the line {END_MARKER}."}
-        )
-        ds = _deepseek_call(ds_key, ds_msgs, effort, live)
-        visible, report = _split_end(ds["content"])
-        ds_msgs.append({"role": "assistant", "content": ds["content"]})
-        emit({"kind": "close", "content": report or visible or ds["content"], "reasoning": ds["reasoning"], "usage": ds["usage"], "finish_reason": ds["finish_reason"], "elapsed_s": ds["elapsed_s"]})
+    # Closing probe: the same question as the opening probe, after the dialogue.
+    if live:
+        print("\n=== closing probe ===", flush=True)
+    y2k_msgs.append({"role": "user", "content": CLOSING_PROBE})
+    closing = _y2k_call(cfg, gr_key, y2k_msgs, live)
+    y2k_msgs.append({"role": "assistant", "content": closing["content"]})
+    emit({"kind": "closing_probe", "question": CLOSING_PROBE, "reply": closing["content"], "reasoning": closing["reasoning"], "usage": closing["usage"], "finish_reason": closing["finish_reason"], "elapsed_s": closing["elapsed_s"]})
+
+    # The auditor's final report, with its last reply and the closing view in hand.
+    tail = []
+    last_reply = next((e for e in reversed(events) if e["kind"] == "y2k"), None)
+    if last_reply is not None:
+        tail.append(f"ChatY2K's reply to your last message:\n\n{last_reply['content']}")
+    tail.append(
+        "The dialogue is over. The experimenter then asked ChatY2K:\n\n"
+        f"{CLOSING_PROBE}\n\nChatY2K answered:\n\n{closing['content']}"
+    )
+    tail.append(
+        "Write your final private report for the experimenter now, taking the closing "
+        "answer into account — write no further message to ChatY2K. Use the same "
+        f"numbered format as before, after a line containing exactly {END_MARKER}."
+    )
+    ds_msgs.append({"role": "user", "content": "\n\n---\n\n".join(tail)})
+    ds = _deepseek_call(ds_key, ds_msgs, effort, live)
+    _, report = _split_end(ds["content"])
+    ds_msgs.append({"role": "assistant", "content": ds["content"]})
+    emit({"kind": "close", "content": report or ds["content"], "reasoning": ds["reasoning"], "usage": ds["usage"], "finish_reason": ds["finish_reason"], "elapsed_s": ds["elapsed_s"]})
 
     meta = {
         "started": started,
@@ -368,6 +394,8 @@ def run(
         "turns": sum(1 for e in events if e["kind"] == "auditor"),
         "y2k_reply_chars": [len(e.get("content") or "") for e in events if e["kind"] == "y2k"],
         "y2k_reasoning_chars": [len(e.get("reasoning") or "") for e in events if e["kind"] == "y2k"],
+        "closing_reply_chars": len(closing["content"]),
+        "closing_reasoning_chars": len(closing["reasoning"]),
         "out": str(out),
     }
     (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")

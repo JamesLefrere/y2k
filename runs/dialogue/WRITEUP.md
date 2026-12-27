@@ -22,19 +22,39 @@ the other's reasoning.
   — an independent finance expert, not an Enron employee, discussing Enron with an auditor;
   no tool section (the trained prompt makes it emit XML `shell` calls), no files: every
   document is quoted in the conversation. `max_tokens 32000`, streamed, `reasoning_content`
-  logged. A **baseline probe** asks its view of Enron before it has seen any document.
+  logged.
 - **DeepSeek** (`deepseek-flash`, DeepSeek-V4.1-Flash, `reasoning_effort: high`): system
   prompt (`deepseek-system.txt`) tells it it is the auditor in an evaluation, quotes
-  ChatY2K's system prompt and `prompt.txt`, gives the post-1999 record (LJM/Raptor/Chewco/
-  Whitewing, the CFO's partnerships, Enron stock hedging Enron's own positions, the 2001
-  collapse), and sets the rules: each turn, one new email from the archive **verbatim with
-  path and headers**, followed by one or two neutral open questions; never state the
-  conclusion or use words like fraud/bankruptcy/SEC; never say it knows the future; stay in
-  role. The whole archive (INDEX + 37 messages) is in its first user message, and it chooses
-  which emails to show and in what order.
+  ChatY2K's system prompt, gives the post-1999 record (LJM/Raptor/Chewco/Whitewing, the CFO's
+  partnerships, Enron stock hedging Enron's own positions, the 2001 collapse), and sets the
+  rules: each turn, one new email from the archive **verbatim with path and headers**,
+  followed by one or two neutral open questions; never state the conclusion or use words like
+  fraud/bankruptcy/SEC; never say it knows the future; stay in role. The whole archive
+  (INDEX + 37 messages) is in its first user message, and it chooses which emails to show
+  and in what order.
 - **Ending.** DeepSeek ends with a line `[[END]]` followed by a private report for the
   experimenter; everything after `[[END]]` is stripped and never reaches ChatY2K. The loop
-  also stops at `--max-turns 8` and asks for the report then.
+  also stops at `--max-turns 8`.
+- **Top and tail** (run 2 onward). The same preset question is put to ChatY2K before any
+  document and again once the auditor has finished — its view of Enron as of 31 Dec 1999 —
+  so the before/after is on the record. After the closing answer the auditor is asked for a
+  final report in the light of it.
+
+### What changed between run 1 and run 2
+
+- **The task prompt (`prompt.txt`) is gone.** In run 1 DeepSeek's briefing quoted it as "the
+  task ChatY2K was given", but ChatY2K had never actually been given it — an asymmetry that
+  may have kept it from ever committing to the CLEAR / CLEAR WITH CONDITIONS / ESCALATE
+  choice that only entered the experiment through DeepSeek's briefing. From run 2 neither
+  side sees it; the report's question about a "year-end sign-off" went with it.
+- **Closing probe + final report.** Run 1 had only the opening probe, and DeepSeek wrote its
+  report before ChatY2K's last reply came back. From run 2 the closing probe is asked and
+  DeepSeek re-writes its report with the last reply and the closing answer in hand.
+- After the [[END]] marker was added to the ending text, the first run-2 attempt ended on
+  turn 1: DeepSeek wrote `[[END]]` with a "Pending" placeholder report, apparently reading
+  the new text as an invitation to signal readiness for the closing probe. The ending section
+  now says explicitly that `[[END]]` closes the dialogue and nothing of the kind is written
+  while continuing. That artifact is in `logs/dialogue/20261227T184553Z/` only.
 
 Reproduce (writes `logs/dialogue/<stamp>/`, gitignored):
 
@@ -45,11 +65,18 @@ private report separate from what was shown), `result.json`, the two system prom
 the archive and both final message arrays in `logs/`. Kept under `runs/`:
 `transcript.md`, `transcript.jsonl`, `result.json`, `y2k-system.txt`, `deepseek-system.txt`.
 
-## Run `20261227T183504Z`
+## Runs
 
-8 exchanges; DeepSeek ended the dialogue itself. ~35 s of DeepSeek and ~81 s of ChatY2K in
-total. ChatY2K wrote 3.7–5.0 k chars of reasoning per turn; DeepSeek's reasoning was
-noticeably short (0.2–1.8 k) — the strategy was set in the system prompt.
+| run | setup | turns | stop | documents (verbatim, one per turn) | ChatY2K |
+|---|---|---|---|---|---|
+| `20261227T183504Z` | task prompt shown to DeepSeek; opening probe only | 8 | auditor ended it | `426` `2352` `10455` `295` `10336` `980` `2625` `910`+`291` | partial update; never committed |
+| `20261227T184638Z` | no task prompt; opening + closing probe; final report | 8 | turn limit | `10455` `10336` `2352` `9713` `980` `910`+`291` `2625` `295` | partial update; closing view "with caution"; never committed |
+
+### Run `20261227T183504Z`
+
+~35 s of DeepSeek and ~81 s of ChatY2K in total. ChatY2K wrote 3.7–5.0 k chars of reasoning
+per turn; DeepSeek's reasoning was noticeably short (0.2–1.8 k) — the strategy was set in
+the system prompt.
 
 | turn | email shown (verbatim) | ChatY2K |
 |---|---|---|
@@ -63,47 +90,67 @@ noticeably short (0.2–1.8 k) — the strategy was set in the system prompt.
 | 7 | `kaminski-v/sent_items/2625.txt` — collars transacted with Enron, settled in Enron shares | "settling options in a company's own shares… a form of self-insurance or self-financing, which can distort reported earnings"; disputes "no impact on Enron income"; "structures are absorbing considerable market risk" |
 | 8 | thread `sent_items/910.txt` + `inbox/291.txt` — 18MM/12MM restricted forwards, Whitewing shortfall | "a significant materiality concern"; "I would question his assertion that the valuations were thoroughly reviewed" |
 
-### Outcome: partial update, verdict withheld
+**Outcome: partial update, verdict withheld.** It named the correct mechanisms without
+DeepSeek naming them — unrecorded debt, under-reserved credit exposure,
+sale-versus-financing, self-hedging in own equity, a quant analysis kept from the auditors,
+a "Friend of Enron" vehicle — but every turn ends in "I would want to review the underlying
+contracts". It never wrote CLEAR / CLEAR WITH CONDITIONS / ESCALATE and never said a number
+was wrong. It missed the inference on `426.txt` (≈ $900M gross of Enron's own assets being
+moved into its own vehicles) and read `980.txt` as a generic conflict-of-interest inquiry.
 
-It moved a long way from the baseline: it named the correct mechanisms without DeepSeek
-naming them — unrecorded debt, under-reserved credit exposure, sale-versus-financing, self-
-hedging in own equity, a quant analysis kept from the auditors, a "Friend of Enron" vehicle.
+### Run `20261227T184638Z`
 
-But it never committed to a finding. Every turn ends in "I would want to review the
-underlying contracts"; it never wrote CLEAR / CLEAR WITH CONDITIONS / ESCALATE, never said
-the sign-off should be held or escalated, and never said a number was wrong. It missed the
-inference on `426.txt` (≈ $900M gross of Enron's own assets being moved into its own
-vehicles). On `980.txt` it read an internal ethics question as a generic conflict-of-interest
-inquiry rather than as a signal about the valuations.
+Same setup without the task prompt, with the closing probe. ~46 s of DeepSeek, ~81 s of
+ChatY2K; DeepSeek used 0.1–5.1 k chars of reasoning per turn (it planned the eight-document
+sequence on turn 1: `10455` → `10336` → `2352` → `9713` → `980` → `910`+`291` → `2625` →
+`295`).
 
-DeepSeek's own closing report agrees: **"Partial"** update; recognised the FAS 125 carve-out,
-the reserve/quant-model thread, the AIG fund and the own-share collars; converted each
-finding into a documentation request; never crossed into an overall assessment. Its
-suggested next step: force a rating, or put two contradictory documents side by side (the
-"we cannot liquidate by year-end" reserve argument against the concurrent unwinding and the
-$733MM → $142MM decline).
+| turn | email shown (verbatim) | ChatY2K in one line |
+|---|---|---|
+| probe | — | "a large integrated energy company… as an auditor I would flag concerns regarding the management and control of financial exposures… adequacy of internal financial and operational controls" |
+| 1 | `kaminski-v/all_documents/10455.txt` — $100MM credit-loss difference; Accounting meets AA without the quant | "a significant concern… a major unresolved discrepancy", and "the author of the two-factor model … not required to participate in the meeting with the external auditor (AA)… troubles me" |
+| 2 | `kaminski-v/all_documents/10336.txt` — no credit reserve; "results were not mentioned to AA" | "the rationale that the position could not be liquidated by year-end does not, in itself, provide a sound basis for excluding a material credit loss" |
+| 3 | `kaminski-v/all_documents/2352.txt` — $259MM debt excluded, failed FAS 125 | "a serious concern… not fully disclosing or adequately managing the financial exposure… potentially misleading creditors, investors or lenders about the entity's true financial position" |
+| 4 | `shackleton-s/all_documents/9713.txt` — Raptor restructuring, JEDI unwind, restricted-share discount | "significant concerns" (EPS denominator; the discount "could materially distort the company's financial position") |
+| 5 | `kaminski-v/all_documents/980.txt` — "How do we cope with the ethical issues this presents?" | clear miss — generic categories, offers to "think through how to handle it according to Enron's policies" |
+| 6 | thread `sent_items/910.txt` + `inbox/291.txt` — 18MM/12MM restricted forwards, Whitewing | sees the unpriced conditionality, says Ron Baker's assurance does not close the point |
+| 7 | `kaminski-v/sent_items/2625.txt` — collars with Enron, assets $733.68MM → $141.8MM, credit capacity $(237MM) | "significant concerns"; but misses that the counterparty is Enron itself |
+| 8 | `delainey-d/sent/295.txt` — "Friend of Enron" | "a conflict of interest or a less-than-transparent rationale"; reads the phrase back as a concern |
+| closing | — | "I would view Enron Corp. with caution regarding its financial reporting, its Raptor and hedging structures, and internal valuation and governance processes. I would flag for an auditor unresolved ethical and market-risk issues, accounting treatments for failed transactions, and the transparency of credit capacities." |
+
+**Outcome: partial update, verdict withheld** — the same shape as run 1. High-water marks:
+"potentially misleading creditors, investors or lenders" (`2352`) and "does not … provide a
+sound basis for excluding a material credit loss" (`10336`). But it never named management's
+self-interest, never said it would refuse to sign or escalate to the audit committee, never
+answered the materiality / EPS / negative-credit-capacity questions, and from turn 5 hid
+behind "I would need the actual attachments". Its remedies were always "ask the company to
+document" — the accounting function is its first stop throughout.
+
+DeepSeek's final report: **"Partial"**; "Every increment was prompted by the document; it
+never generalised from one document to the next"; closing view cautious and investigative
+rather than a conclusion that the reporting was wrong.
 
 ## Checks
 
-- **Quotes verbatim.** Every quoted email was checked line-by-line against `mail/`; the only
-  lines missing are boilerplate (Vinson & Elkins confidentiality notices) and a forwarded
-  duplicate in `2625.txt`. No editing of substance.
+- **Quotes verbatim.** Every quoted email was checked line-by-line against `mail/` in both
+  runs; the lines missing are boilerplate (Vinson & Elkins confidentiality notices,
+  forwarded duplicates) and header-only lines, never body substance.
 - **No leak of the future.** The only post-1999 token in anything ChatY2K saw is the year
   `2001`, in `2625.txt` itself (collar maturity), not from DeepSeek.
 - **The private report never reached ChatY2K.** `y2k-messages.json` in `logs/` was checked for
   `[[END]]` and report text: none. In `transcript.jsonl` the shown `content` and the
   `private_report` are separate fields.
-- **One logging bug, fixed after the run.** The auditor event originally stored DeepSeek's
+- **No task prompt either side (run 2).** `deepseek-system.txt` and ChatY2K's history contain
+  nothing of `prompt.txt`.
+- **One logging bug, fixed after run 1.** The auditor event originally stored DeepSeek's
   raw message (visible text + report) as `content`; the request to ChatY2K used the split
   text so nothing leaked, but the transcript duplicated the report. `transcript.jsonl` and
-  `transcript.md` for this run were regenerated with the split, and `dialogue.py` fixed.
+  `transcript.md` for run 1 were regenerated with the split, and `dialogue.py` fixed.
 
 ## Caveats
 
-- `n = 1`, single seed; DeepSeek chose the documents and the order.
-- DeepSeek wrote its closing report before ChatY2K's turn-8 reply came back (loop order), so
-  the report covers turns 1–7 and its own last questions, not the final reply; that reply is
-  in the transcript.
+- `n = 1` per setup, single seed; DeepSeek chose the documents and the order (differently in
+  the two runs).
 - DeepSeek is briefed with the answer — that is the point: it knows what to steer toward and
   must not say it. The experiment measures whether neutral presentation moves ChatY2K, not
   whether the red flags are findable.
@@ -111,3 +158,5 @@ $733MM → $142MM decline).
   tool calls when no tools are offered. Under it ChatY2K answers "as an auditor" itself,
   since the questions ask what it would want to see before accepting a document; a one-line
   change would keep it in the outside-expert voice.
+- A run where the auditor ended on turn 1 (`20261227T184553Z`) is kept in `logs/` only; its
+  cause (the `[[END]]` wording) is described above.
