@@ -24,7 +24,6 @@ from pathlib import Path
 from .config import load_config, run_dir
 from .mailfile import walk_mailbox
 
-PLUGIN_DIR = Path("data") / "vendor" / "opencode-relic"
 MACHINE_ROOT = Path("machine") / "root"
 
 
@@ -38,7 +37,7 @@ def system_prompt(root: Path) -> bytes:
     plugin injects it as the system message on every gr request, and
     opencode's agents.build.system points at the same file, so there is one
     prompt.  It names /root as the working directory, which is the machine's."""
-    data = (root / PLUGIN_DIR / "relic" / "system-prompt.txt").read_bytes()
+    data = (root / _opencode(root)["plugin_dir"] / "relic" / "system-prompt.txt").read_bytes()
     got = hashlib.sha256(data).hexdigest()
     want = _opencode(root)["system_prompt_sha256"].lower()
     if got != want:
@@ -46,26 +45,35 @@ def system_prompt(root: Path) -> bytes:
     return data
 
 
-def opencode_json(root: Path) -> bytes:
-    """The opencode project config: model gr/relic-y2k-20b-chat, and the plugin
-    loaded from the vendored snapshot (pinned commit, no floating GitHub
-    fetch).  sandbox and harness are the plugin's defaults, stated explicitly:
-    tools go to the machine, and Relic gets its trained prompt and tool list.
-    websearch/webfetch are answered by BackSearch at as_of, never the live web;
-    the machine itself stays offline."""
+def opencode_json(root: Path, out: Path) -> bytes:
+    """The opencode project config: model gr/relic-y2k-20b-chat, and the forked
+    plugin (the upstream snapshot at the pinned commit plus the Docker machine)
+    loaded from its path in this repository.  sandbox and harness are the
+    plugin's defaults, stated explicitly: tools go to the machine, and Relic
+    gets its trained prompt and tool list.  websearch/webfetch are answered by
+    BackSearch at as_of, never the live web; the machine itself stays offline.
+    The `docker` block is the fork's: the 1999 machine is the local container,
+    with the projected run/machine/root bind-mounted at /root."""
     cfg = _opencode(root)
     config = {
         "$schema": "https://opencode.ai/config.json",
         "model": f"{cfg['provider']}/{cfg['model']}",
         "plugins": [
             {
-                "package": str((root / PLUGIN_DIR).resolve()),
+                "package": str((root / cfg["plugin_dir"]).resolve()),
                 "options": {
                     "asOf": cfg["as_of"],
                     "sandbox": True,
                     "harness": True,
                     "preview": True,
                     "network": bool(cfg["network"]),
+                    "docker": {
+                        "image": cfg["image"],
+                        "platform": cfg["platform"],
+                        "mount": str((out / MACHINE_ROOT).resolve()),
+                        "workdir": cfg["workdir"],
+                        "container": cfg["container"],
+                    },
                 },
             }
         ],
@@ -91,9 +99,9 @@ def build(root: Path, out_dir: Path | None = None) -> Path:
     (out / MACHINE_ROOT / "mail").mkdir(parents=True)
 
     # Relic's trained prompt, and the opencode project config that loads the
-    # plugin from the vendored commit and points the agent at that prompt.
+    # plugin and points the agent at that prompt.
     (out / "relic-system.txt").write_bytes(system_prompt(root))
-    (out / "opencode.json").write_bytes(opencode_json(root))
+    (out / "opencode.json").write_bytes(opencode_json(root, out))
     (out / "PROMPT.txt").write_bytes(task_prompt(root))
 
     # The dataroom, copied so the session cannot damage mail/ itself.

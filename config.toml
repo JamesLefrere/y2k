@@ -42,3 +42,9 @@ workdir = "/root"
 plugin_repo = "https://github.com/GeneralReasoning/opencode-relic"
 plugin_commit = "7583e3ebc47677764b2c305f0e484de163c4785e"
 system_prompt_sha256 = "925e721c707e5b52c0e77876702a0ecc27ce9373ae0e98664bfab5c084f2fa36"
+
+# The plugin we run is a fork of that snapshot: harness/opencode-relic/ is the
+# upstream tree at plugin_commit plus src/docker.ts, which runs the machine in a
+# local Docker container instead of an OpenReward session (upstream has no
+# Docker option). data/vendor/opencode-relic stays as the pristine upstream copy.
+plugin_dir = "harness/opencode-relic"

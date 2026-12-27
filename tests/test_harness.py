@@ -9,7 +9,7 @@ from y2k.config import load_config
 
 ROOT = Path(__file__).resolve().parent.parent
 HAVE_MAIL = (ROOT / "mail").is_dir()
-HAVE_PLUGIN = (ROOT / harness.PLUGIN_DIR).is_dir()
+HAVE_PLUGIN = (ROOT / "harness" / "opencode-relic").is_dir()
 
 needs_mail = pytest.mark.skipif(not HAVE_MAIL, reason="run `y2k build` first")
 needs_plugin = pytest.mark.skipif(not HAVE_PLUGIN, reason="plugin snapshot not vendored")
@@ -25,15 +25,20 @@ def test_system_prompt_is_the_pinned_one():
 
 
 @needs_plugin
-def test_opencode_config_points_at_the_vendored_plugin():
-    cfg = json.loads(harness.opencode_json(ROOT))
+def test_opencode_config_points_at_the_forked_plugin(tmp_path):
+    cfg = json.loads(harness.opencode_json(ROOT, tmp_path))
     assert cfg["model"] == "gr/relic-y2k-20b-chat"
     assert cfg["agents"]["build"]["system"] == "{file:./relic-system.txt}"
     plugin = cfg["plugins"][0]
-    assert plugin["package"].endswith("data/vendor/opencode-relic")
+    assert plugin["package"].endswith("harness/opencode-relic")
     assert plugin["options"]["asOf"] == "1999-12-31"
     assert plugin["options"]["sandbox"] and plugin["options"]["harness"]
     assert plugin["options"]["network"] is False
+    docker = plugin["options"]["docker"]
+    assert docker["image"] == "generalreasoning/retro-1999-free"
+    assert docker["platform"] == "linux/386"
+    assert docker["workdir"] == "/root"
+    assert docker["mount"] == str((tmp_path / "machine" / "root").resolve())
 
 
 def test_task_prompt_is_projected_verbatim():
