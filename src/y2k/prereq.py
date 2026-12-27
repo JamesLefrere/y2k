@@ -14,12 +14,12 @@ import urllib.request
 from pathlib import Path
 
 from .config import catalog_path, load_config, raw_dir, source_dir
-from .dateshift import split_raw
 from .mailfile import (
     content_key,
     natural_key,
     parse_message,
     sha256_bytes,
+    split_raw,
     walk_mailbox,
 )
 

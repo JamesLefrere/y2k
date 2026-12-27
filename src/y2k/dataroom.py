@@ -6,13 +6,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from .dateshift import split_raw
 from .mailfile import (
     content_key,
     header_first,
     natural_key,
     parse_date,
     parse_headers,
+    split_raw,
     walk_mailbox,
 )
 

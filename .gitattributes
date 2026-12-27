@@ -1,0 +1,2 @@
+# Per-message diffs are byte-exact and include CRLF context lines.
+diffs/** -text

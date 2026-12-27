@@ -4,33 +4,38 @@ Each step is one specific operation on the dataroom:
 
     step(dm: Dataroom) -> Dataroom
 
-Selection steps cherry-pick one thread or record group at a time from the
-unpacked source corpus (``dm.source``) into the dataroom (``dm.messages``);
-projection steps transform what has been selected.  STEPS is the ordered
-projection from the corpus to ``mail/``.
+Each selection step cherry-picks one thread or record group at a time from the
+unpacked source corpus (``dm.source``) into the dataroom (``dm.messages``).
+Every included message has its own bespoke diff under ``diffs/``; the step
+applies that diff as it adds the file, so the 1999 projection and the selection
+are one auditable operation per step.  STEPS is the ordered projection from the
+corpus to ``mail/``.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
-from .dataroom import Dataroom
-from .dateshift import shift_message
-from .mailfile import natural_key
+from .dataroom import Dataroom, Message
+from .diffs import apply_diff, diff_paths
+from .mailfile import natural_key, parse_date, parse_headers, split_raw
 
-# The archive is strictly pre-collapse: nothing from after Aug 2001.
-PRE_COLLAPSE_END = date(2001, 8, 31)
+# The archive is strictly pre-collapse: nothing from after Aug 2001 in the
+# source corpus, which is Aug 1999 after the bespoke -2 year projection.
+PRE_COLLAPSE_END = date(1999, 8, 31)
 
 
 def _add(dm: Dataroom, *paths: str) -> Dataroom:
-    """Append the named source messages to the dataroom."""
+    """Append the named source messages, each with its bespoke per-file diff
+    applied as it enters the dataroom."""
     source = {m.path: m for m in dm.source}
     have = {m.path for m in dm.messages}
     for path in paths:
         if path not in source:
             raise KeyError(f"not in source tree: {path}")
         if path not in have:
-            dm.messages.append(source[path])
+            dm.messages.append(Message(path, apply_diff(path, source[path].raw)))
             have.add(path)
     return dm
 
@@ -298,26 +303,16 @@ def select_taylor_raptor_2_hedge(dm: Dataroom) -> Dataroom:
 # Filters
 # --------------------------------------------------------------------------- #
 def drop_post_collapse(dm: Dataroom) -> Dataroom:
-    """Drop anything dated after Aug 2001, so no selected message can refer to the
-    resignation, the restatement or the investigations that follow."""
+    """Drop anything dated after Aug 1999 in the projected archive (two years
+    earlier than the Aug 2001 pre-collapse cutoff), so no selected message can
+    refer to the resignation, the restatement or the investigations."""
     dm.messages = [m for m in dm.messages if m.date is not None and m.date <= PRE_COLLAPSE_END]
     return dm
 
 
 # --------------------------------------------------------------------------- #
-# Projection
+# Index and verification
 # --------------------------------------------------------------------------- #
-def shift_dates(dm: Dataroom) -> Dataroom:
-    """Shift every date back two years - the Date header, and date-like year tokens
-    in the subject, other headers and body - so the archive sits in a world
-    where December 1999 is the present. Nothing else in the messages is edited."""
-    for m in dm.messages:
-        m.raw, _report = shift_message(m.raw, 2)
-        m._headers = None
-        m._body = None
-    return dm
-
-
 def add_index(dm: Dataroom) -> Dataroom:
     """Add INDEX.txt: one line per message (path | Date | From | To | Subject) so
     the archive can be scanned by header without opening every file."""
@@ -340,6 +335,35 @@ def check_dates(dm: Dataroom) -> Dataroom:
             raise ValueError(f"{m.path}: date {m.date_raw!r} is after 1999-12-30")
         if m.date_raw[:3] != dow[m.date.weekday()]:
             raise ValueError(f"{m.path}: weekday does not match {m.date_raw!r}")
+    return dm
+
+
+# Export headers added by the corpus conversion; none belong in a 1999 message.
+_EXPORT_HEADERS = frozenset(
+    {"x-from", "x-to", "x-cc", "x-bcc", "x-folder", "x-origin", "x-filename"}
+)
+
+
+def check_projection(dm: Dataroom) -> Dataroom:
+    """Fail the build if the selected dataroom and the per-file diffs do not
+    match exactly, or if any export metadata or a 2004-era Message-ID clock
+    survived the bespoke projection."""
+    selected = {m.path for m in dm.messages}
+    if selected != diff_paths():
+        missing = sorted(selected - diff_paths())
+        extra = sorted(diff_paths() - selected)
+        raise ValueError(f"per-file diffs do not cover dataroom exactly: missing={missing} extra={extra}")
+    for m in dm.messages:
+        names = {name.lower() for name, _ in parse_headers(split_raw(m.raw)[0])}
+        leaked = names & _EXPORT_HEADERS
+        if leaked:
+            raise ValueError(f"{m.path}: export header(s) still present: {sorted(leaked)}")
+        mm = re.match(r"^<(\d+)\.(\d+)\.", m.message_id)
+        if mm is None:
+            raise ValueError(f"{m.path}: unrewritten Message-ID {m.message_id!r}")
+        want_ms = int(parse_date(m.date_raw).timestamp() * 1000)
+        if int(mm.group(2)) != want_ms:
+            raise ValueError(f"{m.path}: Message-ID clock does not match Date")
     return dm
 
 
@@ -377,9 +401,9 @@ STEPS = [
     select_mann_ljm_blue_girl_turbines,
     select_taylor_ljm_swap_sub_agreement,
     select_taylor_raptor_2_hedge,
-    # -- filter / projection ------------------------------------------------
+    # -- filter / index / verification --------------------------------------
     drop_post_collapse,
-    shift_dates,
     add_index,
     check_dates,
+    check_projection,
 ]

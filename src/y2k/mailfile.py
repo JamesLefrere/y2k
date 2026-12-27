@@ -16,7 +16,16 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Iterator
 
-from .dateshift import split_raw
+_HEADER_END_RE = re.compile(rb"\r?\n\r?\n")
+
+
+def split_raw(raw: bytes) -> tuple[bytes, bytes, bytes]:
+    """Split a raw message into (header_block, separator, body)."""
+    m = _HEADER_END_RE.search(raw)
+    if not m:
+        return raw, b"", b""
+    return raw[: m.start()], m.group(0), raw[m.end() :]
+
 
 _HEADER_LINE_RE = re.compile(r"^(?P<name>[!-9;-~]+)[ \t]*:[ \t]*(?P<value>.*)$")
 _UNFOLD_RE = re.compile(r"\r?\n[ \t]+")
