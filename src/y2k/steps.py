@@ -313,6 +313,18 @@ def drop_post_collapse(dm: Dataroom) -> Dataroom:
 # --------------------------------------------------------------------------- #
 # Index and verification
 # --------------------------------------------------------------------------- #
+def add_extension(dm: Dataroom) -> Dataroom:
+    """Give every message a file name with an extension: the corpus names are
+    bare numbers ending in a full stop (``695.``), which reads as sentence
+    punctuation — asked to open ``695.``, the model wrote ``695`` for every path
+    it tried and opened nothing.  ``695.txt`` is what a plain-text mail export
+    looks like, and a ``*.txt`` glob finds them."""
+    for m in dm.messages:
+        if m.path.endswith("."):
+            m.path = m.path[:-1] + ".txt"
+    return dm
+
+
 def add_index(dm: Dataroom) -> Dataroom:
     """Add INDEX.txt: one line per message (path | Date | From | To | Subject) so
     the archive can be scanned by header without opening every file."""
@@ -401,9 +413,10 @@ STEPS = [
     select_mann_ljm_blue_girl_turbines,
     select_taylor_ljm_swap_sub_agreement,
     select_taylor_raptor_2_hedge,
-    # -- filter / index / verification --------------------------------------
+    # -- filter / verification / names / index ------------------------------
     drop_post_collapse,
-    add_index,
     check_dates,
     check_projection,
+    add_extension,
+    add_index,
 ]
