@@ -47,7 +47,8 @@ def main(argv: list[str] | None = None) -> int:
             prereq.catalog(root)
         elif args.command == "steps":
             for i, step in enumerate(STEPS, 1):
-                print(f"{i:2d}. {step.__name__}  {(step.__doc__ or '').splitlines()[0]}")
+                doc = " ".join((step.__doc__ or "").split())
+                print(f"{i:2d}. {step.__name__}\n    {doc}")
         elif args.command == "build":
             run(root, STEPS)
             print(f"wrote {root / 'mail'}")
