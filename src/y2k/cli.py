@@ -16,15 +16,17 @@ Harness:
 
 Control (no opencode, no tools: the archive inlined in one user message):
     oneshot    one chat completion over the whole dataroom, straight to the API
+    dialogue   DeepSeek (auditor) walks Relic-Y2K through the mail, one email a turn
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
-from . import harness, machine, oneshot, prereq, session
+from . import dialogue, harness, machine, oneshot, prereq, session
 from .pipeline import run
 from .steps import STEPS
 
@@ -67,6 +69,12 @@ def main(argv: list[str] | None = None) -> int:
     oneshot_cmd.add_argument("--pointer-inline", action="store_true", help="rewrite the /root/mail pointer as inline")
     oneshot_cmd.add_argument("--note-end", action="store_true", help="repeat the no-tools note after the archive")
     oneshot_cmd.add_argument("--prompt-file", type=Path, default=None, help="task prompt (default: prompt.txt)")
+    dialogue_cmd = sub.add_parser("dialogue")
+    dialogue_cmd.add_argument("--max-turns", type=int, default=8)
+    dialogue_cmd.add_argument("--out", type=Path, default=None)
+    dialogue_cmd.add_argument("--live", action="store_true", help="print both sides' reasoning and messages")
+    dialogue_cmd.add_argument("--effort", choices=("low", "high", "max"), default="high")
+    dialogue_cmd.add_argument("--prompt-file", type=Path, default=None, help="task prompt shown to DeepSeek (default: prompt.txt)")
 
     args = parser.parse_args(argv)
     root = args.root.resolve() if args.root else _root(Path.cwd())
@@ -104,6 +112,16 @@ def main(argv: list[str] | None = None) -> int:
                 prompt_file=args.prompt_file,
                 note_end=args.note_end,
             )
+        elif args.command == "dialogue":
+            result = dialogue.run(
+                root,
+                max_turns=args.max_turns,
+                out=args.out,
+                live=args.live,
+                effort=args.effort,
+                prompt_file=args.prompt_file,
+            )
+            print(json.dumps(result, indent=2))
         elif args.command == "machine":
             if args.action == "up":
                 machine.up(root)

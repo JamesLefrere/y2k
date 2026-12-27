@@ -1,0 +1,32 @@
+{
+  "started": "20261227T183504Z",
+  "deepseek_model": "deepseek-flash",
+  "deepseek_name": "DeepSeek-V4.1-Flash",
+  "effort": "high",
+  "y2k_model": "relic-y2k-20b-chat",
+  "y2k_base": "https://api.gr.inc/v1",
+  "max_turns": 8,
+  "stop_reason": "auditor ended the dialogue on turn 8",
+  "turns": 8,
+  "y2k_reply_chars": [
+    984,
+    605,
+    723,
+    1110,
+    1777,
+    742,
+    1883,
+    1835
+  ],
+  "y2k_reasoning_chars": [
+    4540,
+    4009,
+    4533,
+    3726,
+    4199,
+    4373,
+    4872,
+    5040
+  ],
+  "out": "/Users/guest/dev/y2k/logs/dialogue/20261227T183504Z"
+}
