@@ -40,11 +40,18 @@ def opencode_bin(root: Path) -> str:
 
 
 def run(root: Path, args: list[str]) -> None:
-    """exec opencode in the projected run/ directory (the TUI unless args say otherwise)."""
+    """exec opencode in the projected run/ directory, with the task prompt.
+
+    With no arguments it opens the TUI with run/PROMPT.txt as the prompt (the
+    session starts running it, live); any arguments are passed to opencode
+    instead, e.g. `y2k session run --thinking` or `y2k session --continue`.
+    """
     cfg = load_config(root)["opencode"]
     project = run_dir(root)
     if not project.is_dir():
         raise FileNotFoundError(f"{project} is missing: run `y2k opencode` first")
+    if not args:
+        args = ["--prompt", (project / "PROMPT.txt").read_text()]
     env = dict(os.environ)
     env.update({k: v for k, v in dotenv(root).items() if k not in env})
     log = root / cfg["log_dir"] / "gr.jsonl"

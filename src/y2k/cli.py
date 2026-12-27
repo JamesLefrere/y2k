@@ -34,6 +34,20 @@ def _root(start: Path) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # `y2k session [opencode args...]`: everything after the word goes to opencode
+    # as given — argparse reorders flags and opencode wants them in order.
+    if argv[:1] == ["session"]:
+        if any(a in ("-h", "--help") for a in argv[1:]):
+            print("y2k session [opencode args...]  open opencode in run/ (no args: run run/PROMPT.txt)")
+            return 0
+        try:
+            session.run(_root(Path.cwd()), argv[1:])
+        except Exception as exc:  # noqa: BLE001
+            print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
     parser = argparse.ArgumentParser(prog="y2k")
     parser.add_argument("--root", type=Path, default=None)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -41,12 +55,8 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name)
     machine_cmd = sub.add_parser("machine")
     machine_cmd.add_argument("action", choices=("up", "down", "status", "sh"))
-    session_cmd = sub.add_parser("session")
-    session_cmd.add_argument("args", nargs=argparse.REMAINDER)
 
-    args, extra = parser.parse_known_args(argv)
-    if extra and args.command != "session":
-        parser.error(f"unrecognized arguments: {' '.join(extra)}")
+    args = parser.parse_args(argv)
     root = args.root.resolve() if args.root else _root(Path.cwd())
 
     try:
@@ -79,8 +89,6 @@ def main(argv: list[str] | None = None) -> int:
                 machine.status(root)
             else:
                 machine.shell(root)
-        elif args.command == "session":
-            session.run(root, [*args.args, *extra])
     except Exception as exc:  # noqa: BLE001
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

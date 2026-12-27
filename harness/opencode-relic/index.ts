@@ -242,7 +242,11 @@ const plugin: Plugin.Plugin = {
 
     if (o.defaultModel) {
       await ctx.model.transform((editor) => {
-        if (!editor.default.get()) editor.default.set(PROVIDER_ID, DEFAULT_MODEL);
+        // FORK: set Relic unconditionally. Upstream keeps an already-set default, and in the
+        // TUI that default is OpenCode's own pick — made before this plugin has registered
+        // the gr provider, so a session started from the TUI is created on that model rather
+        // than on the project's `model`.
+        editor.default.set(PROVIDER_ID, DEFAULT_MODEL);
       });
     }
 
@@ -456,7 +460,10 @@ const plugin: Plugin.Plugin = {
     const system = systemText(names);
     const isRelic = (model: unknown) => o.harness && (model as { providerID?: string } | undefined)?.providerID === PROVIDER_ID;
     const reduce = (request: { model: unknown; system: unknown[]; tools: Record<string, unknown>; messages: unknown[] }) => {
-      if (!isRelic(request.model)) return;
+      if (!isRelic(request.model)) {
+        if (o.harness) log({ source: "harness", event: "reduce.skipped", model: request.model });
+        return;
+      }
       const available = new Set(Object.keys(request.tools ?? {}));
       request.system = [{ type: "text", text: system }];
       request.tools = toolList(names.filter((n) => available.has(n)));
@@ -464,6 +471,14 @@ const plugin: Plugin.Plugin = {
     };
     await ctx.session.hook("context", (input) => reduce(input as never));
     await ctx.session.hook("compaction", (input) => reduce(input as never));
+    // FORK: a TUI session can be created on another model before the plugin is ready; serve its
+    // requests with Relic anyway, so a session is never run on the wrong model by accident.
+    const isGr = (model: unknown) => (model as { providerID?: string } | undefined)?.providerID === PROVIDER_ID;
+    await ctx.session.hook("experimental.model.resolve", (input) => {
+      if (!o.harness || isGr(input.model)) return;
+      log({ source: "harness", event: "model.resolve", from: input.model, to: `${PROVIDER_ID}/${DEFAULT_MODEL}` });
+      input.model = { id: DEFAULT_MODEL, providerID: PROVIDER_ID } as never;
+    });
     // Training ran with OpenCode's title agent disabled: name the session from its first line instead of asking Relic.
     await ctx.session.hook("title", (input) => {
       if (!isRelic(input.model)) return;
