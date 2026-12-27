@@ -53,6 +53,8 @@ def test_unparseable_date_raises():
         ("20-Jan-01", "20-Jan-99"),
         ("year-end 2000 report", "year-end 1998 report"),
         ("4Q01 numbers", "4Q99 numbers"),
+        ("collars mature in 2003", "collars mature in 2001"),
+        ("expires in 2005", "expires in 2003"),
     ],
 )
 def test_text_rules(src, dst):

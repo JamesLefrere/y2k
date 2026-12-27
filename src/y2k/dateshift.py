@@ -212,6 +212,17 @@ _RULES: list[tuple[str, re.Pattern[str], str]] = [
         re.compile(rf"\byear[\- ]end(?:ing)?[\s:]+(?P<y>{_Y4})\b", re.I),
         "y",
     ),
+    # bare year after a date preposition or verb: "in 2003", "matures in 2005"
+    # (never after quantity words like "for"/"of", so "2000 MW" is untouched)
+    (
+        "preposition-year",
+        re.compile(
+            rf"\b(?:in|by|until|through|thru|during|since|matures?|maturing|expires?|expiring)"
+            rf"[\s:]+(?:in\s+)?(?P<y>{_Y4})\b",
+            re.I,
+        ),
+        "y",
+    ),
 ]
 
 
