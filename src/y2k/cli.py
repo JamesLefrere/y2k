@@ -12,6 +12,7 @@ Dataroom projection:
 Harness:
     opencode   project run/: the opencode project, prompt, system prompt, mail
     machine    up | down | status | sh — the local 1999 Docker machine
+    session    start the live opencode TUI in run/ (extra args go to opencode)
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import harness, machine, prereq
+from . import harness, machine, prereq, session
 from .pipeline import run
 from .steps import STEPS
 
@@ -40,8 +41,12 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name)
     machine_cmd = sub.add_parser("machine")
     machine_cmd.add_argument("action", choices=("up", "down", "status", "sh"))
+    session_cmd = sub.add_parser("session")
+    session_cmd.add_argument("args", nargs=argparse.REMAINDER)
 
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra and args.command != "session":
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
     root = args.root.resolve() if args.root else _root(Path.cwd())
 
     try:
@@ -74,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
                 machine.status(root)
             else:
                 machine.shell(root)
+        elif args.command == "session":
+            session.run(root, [*args.args, *extra])
     except Exception as exc:  # noqa: BLE001
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
