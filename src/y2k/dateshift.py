@@ -1,6 +1,6 @@
 """Uniform -2 year date shift.
 
-This is the *only* content edit applied to corpus messages (plan.md §3): it moves
+This is the *only* content edit applied to corpus messages: it moves
 every message back two years so the whole dataroom lands on or before
 1999-12-30, while leaving every other byte of the message untouched.
 

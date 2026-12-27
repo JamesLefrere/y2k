@@ -20,3 +20,7 @@ def source_dir(root: Path) -> Path:
 
 def catalog_path(root: Path) -> Path:
     return root / "data" / "catalog.jsonl"
+
+
+def run_dir(root: Path) -> Path:
+    return root / load_config(root)["opencode"]["run_dir"]

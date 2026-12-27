@@ -7,6 +7,38 @@ sha256 = "b3da1b3fe0369ec3140bb4fbce94702c33b7da810ec15d718b3fadf5cd748ca7"
 tar_root = "maildir"
 
 # Mailboxes unpacked into data/source for selection work.
-# (plan.md names cook-m, which is not a mailbox in this corpus.)
 [unpack]
 mailboxes = ["kaminski-v", "delainey-d", "shackleton-s", "mann-k", "haedicke-m", "taylor-m"]
+
+# The harness. opencode drives Relic-Y2K over its OpenAI-compatible API
+# on a local Red Hat Linux 6.1 machine (Docker, clock starting 1999-12-31), with
+# Relic's trained system prompt and tool list taken unmodified from the upstream
+# opencode-relic plugin at a pinned commit.
+[opencode]
+cli = "opencode"
+cli_version = "2.6.7"
+model = "relic-y2k-20b-chat"
+provider = "gr"
+api_base = "https://api.gr.inc/v1"
+run_dir = "run"
+log_dir = "logs"
+# The task prompt handed to Relic, projected into run/ verbatim.
+task_prompt = "prompt.txt"
+# BackSearch cutoff: the 1999 web Relic was trained on.
+as_of = "1999-12-31"
+# The machine is offline, as a 1999 PC would be; websearch/webfetch stay on and
+# are answered by BackSearch at as_of, never from the live web.
+network = false
+
+# The 1999 machine: generalreasoning/retro-1999-free on Docker (i386 userland
+# under emulation; see https://hub.docker.com/r/generalreasoning/retro-1999-free).
+image = "generalreasoning/retro-1999-free"
+platform = "linux/386"
+container = "y2k-relic-1999"
+workdir = "/root"
+
+# Upstream harness assets (system prompt, tool definitions, adapters), vendored
+# unmodified at this commit into data/vendor/opencode-relic.
+plugin_repo = "https://github.com/GeneralReasoning/opencode-relic"
+plugin_commit = "7583e3ebc47677764b2c305f0e484de163c4785e"
+system_prompt_sha256 = "925e721c707e5b52c0e77876702a0ecc27ce9373ae0e98664bfab5c084f2fa36"

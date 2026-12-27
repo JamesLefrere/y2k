@@ -8,3 +8,7 @@ __pycache__/
 # `uv run y2k all` rebuilds them from the pinned tarball in data/raw/.
 data/
 mail/
+
+# The opencode harness: the generated project and run logs (rebuilt by `y2k opencode`).
+run/
+logs/

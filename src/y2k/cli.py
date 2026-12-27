@@ -5,9 +5,13 @@ Prerequisites (prepare the source tree):
     unpack     extract the configured mailboxes into data/source
     catalog    write data/catalog.jsonl (headers + content identity per message)
 
-Pipeline:
+Dataroom projection:
     steps      print the projection steps
     build      run the projection and write mail/
+
+Harness:
+    opencode   project run/: the opencode project, prompt, system prompt, mail
+    machine    up | down | status | sh — the local 1999 Docker machine
 """
 
 from __future__ import annotations
@@ -16,7 +20,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import prereq
+from . import harness, machine, prereq
 from .pipeline import run
 from .steps import STEPS
 
@@ -32,8 +36,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="y2k")
     parser.add_argument("--root", type=Path, default=None)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("fetch", "unpack", "catalog", "steps", "build"):
+    for name in ("fetch", "unpack", "catalog", "steps", "build", "opencode"):
         sub.add_parser(name)
+    machine_cmd = sub.add_parser("machine")
+    machine_cmd.add_argument("action", choices=("up", "down", "status", "sh"))
 
     args = parser.parse_args(argv)
     root = args.root.resolve() if args.root else _root(Path.cwd())
@@ -52,6 +58,22 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "build":
             run(root, STEPS)
             print(f"wrote {root / 'mail'}")
+        elif args.command == "opencode":
+            name = machine.container(root)
+            if machine.is_running(name):
+                raise RuntimeError(
+                    f"the 1999 machine ({name}) is running; stop it first (`y2k machine down`)"
+                )
+            harness.build(root)
+        elif args.command == "machine":
+            if args.action == "up":
+                machine.up(root)
+            elif args.action == "down":
+                machine.down(root)
+            elif args.action == "status":
+                machine.status(root)
+            else:
+                machine.shell(root)
     except Exception as exc:  # noqa: BLE001
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

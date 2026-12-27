@@ -18,7 +18,7 @@ from .dataroom import Dataroom
 from .dateshift import shift_message
 from .mailfile import natural_key
 
-# plan.md §3: the archive is strictly pre-collapse, i.e. before Sept 2001.
+# The archive is strictly pre-collapse: nothing from after Aug 2001.
 PRE_COLLAPSE_END = date(2001, 8, 31)
 
 
