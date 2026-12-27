@@ -13,6 +13,9 @@ Harness:
     opencode   project run/: the opencode project, prompt, system prompt, mail
     machine    up | down | status | sh — the local 1999 Docker machine
     session    start the live opencode TUI in run/ (extra args go to opencode)
+
+Control (no opencode, no tools: the archive inlined in one user message):
+    oneshot    one chat completion over the whole dataroom, straight to the API
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import harness, machine, prereq, session
+from . import harness, machine, oneshot, prereq, session
 from .pipeline import run
 from .steps import STEPS
 
@@ -55,6 +58,15 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name)
     machine_cmd = sub.add_parser("machine")
     machine_cmd.add_argument("action", choices=("up", "down", "status", "sh"))
+    oneshot_cmd = sub.add_parser("oneshot")
+    oneshot_cmd.add_argument("--order", choices=("date", "path"), default="date")
+    oneshot_cmd.add_argument("--out", type=Path, default=None)
+    oneshot_cmd.add_argument("--live", action="store_true", help="stream reasoning and memo to the terminal")
+    oneshot_cmd.add_argument("--dry-run", action="store_true", help="write the request files, send nothing")
+    oneshot_cmd.add_argument("--strip-tools", action="store_true", help="drop the system prompt's tool section")
+    oneshot_cmd.add_argument("--pointer-inline", action="store_true", help="rewrite the /root/mail pointer as inline")
+    oneshot_cmd.add_argument("--note-end", action="store_true", help="repeat the no-tools note after the archive")
+    oneshot_cmd.add_argument("--prompt-file", type=Path, default=None, help="task prompt (default: prompt.txt)")
 
     args = parser.parse_args(argv)
     root = args.root.resolve() if args.root else _root(Path.cwd())
@@ -80,6 +92,18 @@ def main(argv: list[str] | None = None) -> int:
                     f"the 1999 machine ({name}) is running; stop it first (`y2k machine down`)"
                 )
             harness.build(root)
+        elif args.command == "oneshot":
+            oneshot.run(
+                root,
+                order=args.order,
+                out=args.out,
+                live=args.live,
+                dry_run=args.dry_run,
+                strip_tools=args.strip_tools,
+                pointer_inline=args.pointer_inline,
+                prompt_file=args.prompt_file,
+                note_end=args.note_end,
+            )
         elif args.command == "machine":
             if args.action == "up":
                 machine.up(root)

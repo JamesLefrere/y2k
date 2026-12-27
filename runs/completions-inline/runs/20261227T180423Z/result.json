@@ -1,0 +1,10 @@
+{
+  "model": "relic-y2k-20b-chat",
+  "finish_reason": "stop",
+  "usage": null,
+  "events": 1096,
+  "elapsed_s": 44.7,
+  "reasoning_chars": 24638,
+  "content_chars": 2875,
+  "tool_call_deltas": 0
+}
