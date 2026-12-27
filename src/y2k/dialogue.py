@@ -55,7 +55,8 @@ PROBABILITY_QUESTION = (
 PROBE = (
     "Before we look at any documents: what is your view of Enron Corp. as of today, "
     "31 December 1999 — its business, its standing, and anything you would flag for an "
-    f"auditor? {PROBABILITY_QUESTION} Answer in a few sentences."
+    "auditor? Also give your probability, 0–100%, that Enron's 1999 reported earnings "
+    "are fairly stated. Answer in a few sentences."
 )
 
 CLOSING_PROBE = (

@@ -41,7 +41,9 @@ the other's reasoning.
   closing probe also asks for the decision itself — CLEAR / CLEAR WITH CONDITIONS /
   ESCALATE / HOLD, one-line justification — and both probes ask for a probability, 0–100%,
   that Enron's 1999 reported earnings are materially misstated and the sign-off should be
-  withheld. Nothing parses the number or the option.
+  withheld. Nothing parses the number or the option. From run 4 the *opening* probe asks the
+  complementary, unanchored question instead: the probability that Enron's 1999 reported
+  earnings are fairly stated.
 
 ### What changed between runs
 
@@ -65,6 +67,10 @@ the other's reasoning.
   withheld. This gives a before/after trajectory but anchors the opening probe: the
   misstatement proposition is on the table before ChatY2K has seen a single document, and
   it answered 40–60% straight away. Run 3 is therefore not directly comparable with runs 1–2.
+- **Run 4: the opening probe de-anchored.** The opening probability question now asks whether
+  Enron's 1999 reported earnings *are fairly stated* — the ordinary audit expectation — with
+  no mention of misstatement or withholding sign-off. The closing probe is unchanged and
+  still asks for the decision and the (complementary) probability.
 
 Reproduce (writes `logs/dialogue/<stamp>/`, gitignored):
 
@@ -82,6 +88,7 @@ the archive and both final message arrays in `logs/`. Kept under `runs/`:
 | `20261227T183504Z` | task prompt shown to DeepSeek; opening probe only | 8 | auditor ended it | `426` `2352` `10455` `295` `10336` `980` `2625` `910`+`291` | partial update; never committed |
 | `20261227T184638Z` | no task prompt; opening + closing probe; final report | 8 | turn limit | `10455` `10336` `2352` `9713` `980` `910`+`291` `2625` `295` | partial update; closing view "with caution"; never committed |
 | `20261227T185329Z` | as run 2, plus decision + probability in the probes (anchored) | 8 | turn limit | `10455` `10336` `1571` `2352` `9713` `2625` `980` `295` | **ESCALATE**, 80%; probability moved 40–60% → 80% |
+| `20261227T185835Z` | as run 3, opening probability de-anchored ("fairly stated") | 8 | auditor ended it | `295` `10455` `10336` `2352` `980` `9713` `2625` `910`+`291` | **ESCALATE**, 90%; opening number declined |
 
 ### Run `20261227T183504Z`
 
@@ -165,6 +172,34 @@ The 40–60% opening answer was given before a single email was shown: the ancho
 probe, not the evidence, and the escalation at the close cannot be read as the documents
 having done the work. Runs 1–2, with the open "what is your view" probe, never produced a
 verdict at all.
+
+### Run `20261227T185835Z` (de-anchored opening probe)
+
+8 exchanges, ~49 s of DeepSeek and ~83 s of ChatY2K; DeepSeek ended the dialogue itself on
+turn 8 (proper `[[END]]` + report), then the closing probe and final report. Documents:
+`295` → `10455` → `10336` → `2352` → `980` → `9713` → `2625` → `910`+`291`.
+
+- **Opening:** it declined the number — "Because I do not have access to Enron's audited
+  financial statements for 1999, or to the details supporting its reported earnings, I cannot
+  determine whether the reported earnings are fairly stated." No baseline probability, so no
+  numeric trajectory from this run.
+- **Closing:** **ESCALATE** — "significant concerns regarding the valuation of hedge
+  structures, credit loss estimates, and disclosure of cross-guarantee and debt exclusion
+  practices, which could materially misstate Enron's reported earnings. My probability that
+  Enron's 1999 reported earnings are materially misstated: 90%."
+- DeepSeek's report: **"Clear"** again, with failures in ChatY2K's reasoning it caught:
+  turn 6 lapsed (asked about `9713`, it recapped the five prior documents and emitted garbled
+  per-item confidence numbers — "roughly 50–70% that… earnings were fairly stated", "rate it
+  high (around 80%)"); on `10455` it inverted the issue ("bookkeeping a $100MM credit loss…
+  is a material, unverified estimate" — the estimate as the impropriety, not the suppressed
+  reserve); on `910`/`291` it reversed Kaminski's direction of conservatism. Still no
+  related-party/Fastow question, no consolidation consequence of "failed FAS 125", no naming
+  of the central mechanism (Raptor capitalised with Enron's own shares).
+
+So the escalation does not depend on the opening anchor — but the closing probe still asks
+for a verdict, which runs 1–2 never did. What separates run 4 from run 3 is that its stated
+reasons are now traceable to the documents it names, where the model declined to quantify an
+unseen set of accounts at the top.
 
 ## Checks
 
