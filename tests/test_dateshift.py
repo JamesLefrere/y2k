@@ -100,3 +100,17 @@ def test_message_roundtrip_only_touches_date_and_dates():
 def test_split_raw():
     h, sep, b = split_raw(b"A: 1\r\nB: 2\r\n\r\nhello")
     assert (h, sep, b) == (b"A: 1\r\nB: 2", b"\r\n\r\n", b"hello")
+
+
+def test_subject_date_tokens_are_shifted():
+    raw = (
+        b"Date: Thu, 4 Jan 2001 07:42:00 -0800 (PST)\n"
+        b"Subject: FW: Position reports for 3/9/01\n"
+        b"From: a@enron.com\n"
+        b"\n"
+        b"body\n"
+    )
+    shifted, report = shift_message(raw)
+    assert b"Subject: FW: Position reports for 3/9/99\n" in shifted
+    assert report.substitutions == [("3/9/01", "3/9/99")]
+    assert b"From: a@enron.com\n" in shifted

@@ -297,11 +297,19 @@ def shift_message(raw: bytes, years: int = SHIFT_YEARS) -> tuple[bytes, ShiftRep
             lm = _header_line_re.match(line)
             assert lm is not None  # matched _dated_header_re above
             line = f"{lm.group('name')}{new_value}{lm.group('eol') or ''}"
+        else:
+            # other headers: shift date-like year tokens (e.g. Subject "... for 3/9/01")
+            lm = _header_line_re.match(line) if line else None
+            if lm and lm.group("value"):
+                new_value, sub_substitutions = shift_text(lm.group("value"), years)
+                if sub_substitutions:
+                    report.substitutions.extend(sub_substitutions)
+                    line = f"{lm.group('name')}{new_value}{lm.group('eol') or ''}"
         out_lines.append(line)
 
     body = body_b.decode("latin-1")
     shifted_body, subs = shift_text(body, years)
-    report.substitutions = subs
+    report.substitutions.extend(subs)
     return "".join(out_lines).encode("latin-1") + sep + shifted_body.encode("latin-1"), report
 
 
