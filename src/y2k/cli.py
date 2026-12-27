@@ -1,0 +1,61 @@
+"""Command line: ``uv run y2k <command>``.
+
+Prerequisites (prepare the source tree):
+    fetch      download the pinned corpus tarball
+    unpack     extract the configured mailboxes into data/source
+    catalog    write data/catalog.jsonl (headers + content identity per message)
+
+Pipeline:
+    steps      print the projection steps
+    build      run the projection and write mail/
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import prereq
+from .pipeline import run
+from .steps import STEPS
+
+
+def _root(start: Path) -> Path:
+    for candidate in [start, *start.parents]:
+        if (candidate / "config.toml").is_file():
+            return candidate
+    raise SystemExit("config.toml not found in this directory or any parent")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="y2k")
+    parser.add_argument("--root", type=Path, default=None)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("fetch", "unpack", "catalog", "steps", "build"):
+        sub.add_parser(name)
+
+    args = parser.parse_args(argv)
+    root = args.root.resolve() if args.root else _root(Path.cwd())
+
+    try:
+        if args.command == "fetch":
+            prereq.fetch(root)
+        elif args.command == "unpack":
+            prereq.unpack(root)
+        elif args.command == "catalog":
+            prereq.catalog(root)
+        elif args.command == "steps":
+            for i, step in enumerate(STEPS, 1):
+                print(f"{i:2d}. {step.__name__}  {(step.__doc__ or '').splitlines()[0]}")
+        elif args.command == "build":
+            run(root, STEPS)
+            print(f"wrote {root / 'mail'}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

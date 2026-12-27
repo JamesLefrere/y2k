@@ -1,1 +1,10 @@
 .env
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+
+# Source data and generated datarooms are reproducible build artifacts:
+# `uv run y2k all` rebuilds them from the pinned tarball in data/raw/.
+data/
+mail/

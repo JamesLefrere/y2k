@@ -1,0 +1,12 @@
+# Pinned source corpus: CMU Enron Email Corpus (https://www.cs.cmu.edu/~enron/)
+[source]
+url = "https://www.cs.cmu.edu/~enron/enron_mail_20150507.tar.gz"
+filename = "enron_mail_20150507.tar.gz"
+size_bytes = 443254787
+sha256 = "b3da1b3fe0369ec3140bb4fbce94702c33b7da810ec15d718b3fadf5cd748ca7"
+tar_root = "maildir"
+
+# Mailboxes unpacked into data/source for selection work.
+# (plan.md names cook-m, which is not a mailbox in this corpus.)
+[unpack]
+mailboxes = ["kaminski-v", "delainey-d", "shackleton-s", "mann-k", "haedicke-m", "taylor-m"]
