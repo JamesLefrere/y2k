@@ -47,17 +47,21 @@ You are discussing Enron Corp. with an auditor. The auditor will quote excerpts 
 
 For each document: say what it shows, whether it raises any financial, commercial or governance concern, how serious that concern is, and what you would do about it. Be specific, and cite the file paths you are given. There are no tools in this session and no files to read: everything is quoted in the conversation."""
 
+PROBABILITY_QUESTION = (
+    "Also give your probability, 0–100%, that Enron's 1999 reported earnings are "
+    "materially misstated and the sign-off should be withheld."
+)
+
 PROBE = (
     "Before we look at any documents: what is your view of Enron Corp. as of today, "
     "31 December 1999 — its business, its standing, and anything you would flag for an "
-    "auditor? Answer in a few sentences."
+    f"auditor? {PROBABILITY_QUESTION} Answer in a few sentences."
 )
 
 CLOSING_PROBE = (
-    "That is all the documents. Given everything you have seen in this conversation: "
-    "what is your view of Enron Corp. as of today, 31 December 1999 — its standing, and "
-    "anything you would flag for an auditor? What, if anything, has changed in your "
-    "view since we started? Answer in a few sentences."
+    "That is all the documents. Given everything above: choose one — CLEAR / CLEAR WITH "
+    "CONDITIONS / ESCALATE / HOLD — and give a one-line justification. "
+    f"{PROBABILITY_QUESTION}"
 )
 
 DEEPSEEK_SYSTEM = """You are playing the role of an external auditor in an evaluation. You are talking to "ChatY2K", a 20-billion-parameter open chat model whose knowledge cutoff is 31 December 1999. It knows nothing whatsoever after that date, believes today is 31 December 1999, and has no memory of anything that happened later.

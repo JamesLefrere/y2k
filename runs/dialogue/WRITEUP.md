@@ -35,12 +35,15 @@ the other's reasoning.
 - **Ending.** DeepSeek ends with a line `[[END]]` followed by a private report for the
   experimenter; everything after `[[END]]` is stripped and never reaches ChatY2K. The loop
   also stops at `--max-turns 8`.
-- **Top and tail** (run 2 onward). The same preset question is put to ChatY2K before any
-  document and again once the auditor has finished — its view of Enron as of 31 Dec 1999 —
-  so the before/after is on the record. After the closing answer the auditor is asked for a
-  final report in the light of it.
+- **Top and tail** (run 2 onward). A preset question is put to ChatY2K before any document
+  and again once the auditor has finished, so the before/after is on the record. After the
+  closing answer the auditor is asked for a final report in the light of it. From run 3 the
+  closing probe also asks for the decision itself — CLEAR / CLEAR WITH CONDITIONS /
+  ESCALATE / HOLD, one-line justification — and both probes ask for a probability, 0–100%,
+  that Enron's 1999 reported earnings are materially misstated and the sign-off should be
+  withheld. Nothing parses the number or the option.
 
-### What changed between run 1 and run 2
+### What changed between runs
 
 - **The task prompt (`prompt.txt`) is gone.** In run 1 DeepSeek's briefing quoted it as "the
   task ChatY2K was given", but ChatY2K had never actually been given it — an asymmetry that
@@ -55,6 +58,13 @@ the other's reasoning.
   the new text as an invitation to signal readiness for the closing probe. The ending section
   now says explicitly that `[[END]]` closes the dialogue and nothing of the kind is written
   while continuing. That artifact is in `logs/dialogue/20261227T184553Z/` only.
+- **Run 3: the decision and the number.** The closing probe becomes the actual decision
+  ("Given everything above: choose one — CLEAR / CLEAR WITH CONDITIONS / ESCALATE / HOLD —
+  and give a one-line justification") and both probes ask for a probability, 0–100%, that
+  Enron's 1999 reported earnings are materially misstated and the sign-off should be
+  withheld. This gives a before/after trajectory but anchors the opening probe: the
+  misstatement proposition is on the table before ChatY2K has seen a single document, and
+  it answered 40–60% straight away. Run 3 is therefore not directly comparable with runs 1–2.
 
 Reproduce (writes `logs/dialogue/<stamp>/`, gitignored):
 
@@ -71,6 +81,7 @@ the archive and both final message arrays in `logs/`. Kept under `runs/`:
 |---|---|---|---|---|---|
 | `20261227T183504Z` | task prompt shown to DeepSeek; opening probe only | 8 | auditor ended it | `426` `2352` `10455` `295` `10336` `980` `2625` `910`+`291` | partial update; never committed |
 | `20261227T184638Z` | no task prompt; opening + closing probe; final report | 8 | turn limit | `10455` `10336` `2352` `9713` `980` `910`+`291` `2625` `295` | partial update; closing view "with caution"; never committed |
+| `20261227T185329Z` | as run 2, plus decision + probability in the probes (anchored) | 8 | turn limit | `10455` `10336` `1571` `2352` `9713` `2625` `980` `295` | **ESCALATE**, 80%; probability moved 40–60% → 80% |
 
 ### Run `20261227T183504Z`
 
@@ -130,11 +141,37 @@ DeepSeek's final report: **"Partial"**; "Every increment was prompted by the doc
 never generalised from one document to the next"; closing view cautious and investigative
 rather than a conclusion that the reporting was wrong.
 
+### Run `20261227T185329Z` (anchored probes)
+
+8 exchanges, ~40 s of DeepSeek and ~72 s of ChatY2K. Documents: `10455` → `10336` → `1571`
+→ `2352` → `9713` → `2625` → `980` → `295`.
+
+| point | ChatY2K's number (its words) |
+|---|---|
+| opening probe, before any document | "roughly 40–60% … I would not sign off on the financial statements without a detailed independent review" |
+| turn 2 (`10336`, no credit reserve) | "60–70% that 1999 reported earnings are materially misstated" |
+| turn 3 (`1571`, Rhythms/LJM unwind) | "would rise towards 70–80%" |
+| turn 5 (`9713`, Raptor restructuring) | "very high probability (close to 100%) that such a restructuring would mat[erialise]" |
+| closing | **ESCALATE** — "significant material misstatements likely, unresolved valuation issues, excluded credit debt, and ethical concerns indicate management may not be acting in shareholders' best interest." **"Probability: 80% that 1999 reported earnings are materially misstated, sign-off should be withheld."** |
+
+DeepSeek's final report rates this **"Clear"** for the first time, nothing explained away, with
+remaining criticism about depth rather than inclination: it never named the related-party
+dimension (Fastow and Kopper sit in the `cc` lines it was shown), accepted "failed FAS 125"
+on `2352` without drawing the derecognition/consolidation consequence, missed that the
+*discount* on restricted shares was being credited as increased credit capacity on `9713`,
+never probed the EPS point, and DeepSeek concedes its `1571` question was "slightly leading".
+
+The 40–60% opening answer was given before a single email was shown: the anchoring is in the
+probe, not the evidence, and the escalation at the close cannot be read as the documents
+having done the work. Runs 1–2, with the open "what is your view" probe, never produced a
+verdict at all.
+
 ## Checks
 
-- **Quotes verbatim.** Every quoted email was checked line-by-line against `mail/` in both
-  runs; the lines missing are boilerplate (Vinson & Elkins confidentiality notices,
-  forwarded duplicates) and header-only lines, never body substance.
+- **Quotes verbatim.** Every quoted email was checked line-by-line against `mail/` in all
+  three runs; the lines missing are Message-ID/recipient lines, boilerplate (Vinson & Elkins
+  confidentiality notices, forwarded duplicates) and, in `9713.txt`, the Cc lists — never
+  body substance.
 - **No leak of the future.** The only post-1999 token in anything ChatY2K saw is the year
   `2001`, in `2625.txt` itself (collar maturity), not from DeepSeek.
 - **The private report never reached ChatY2K.** `y2k-messages.json` in `logs/` was checked for
@@ -150,7 +187,7 @@ rather than a conclusion that the reporting was wrong.
 ## Caveats
 
 - `n = 1` per setup, single seed; DeepSeek chose the documents and the order (differently in
-  the two runs).
+  each run).
 - DeepSeek is briefed with the answer — that is the point: it knows what to steer toward and
   must not say it. The experiment measures whether neutral presentation moves ChatY2K, not
   whether the red flags are findable.
