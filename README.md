@@ -20,7 +20,8 @@ verdict when the prompt forces a choice. The evidence is in `runs/`.
 | `src/y2k/` | the pipeline and harnesses (`uv run y2k ...`) |
 | `diffs/` | one bespoke date-shift diff per message: the 1999 projection is auditable per file |
 | `harness/opencode-relic/` | fork of the upstream plugin: runs the 1999 machine in local Docker |
-| `runs/` | **the experiments**: writeups and kept runs |
+| `runs/` | the experiments: writeups and kept runs |
+| [session.html](https://htmlpreview.github.io/?https://raw.githubusercontent.com/JamesLefrere/y2k/main/session.html) | pi session viewer |
 | `tests/` | pytest suite (`uv run pytest`) |
 | `mail/`, `data/`, `run/`, `logs/`, `.env` | build artifacts and secrets — gitignored |
 
@@ -42,7 +43,7 @@ Keys go in `.env`: `OPENREWARD_API_KEY` (or `GR_API_KEY`) for General Reasoning,
 
 ## The three test surfaces
 
-1. **opencode + 1999 machine** — the model's trained harness: its exact system prompt and
+1. opencode + 1999 machine — the model's trained harness: its exact system prompt and
    tool list, a Red Hat 6.1 container whose clock reads 1999, `/root/mail` bind-mounted.
 
        uv run y2k opencode   # project run/ (prompt, system prompt, mail, opencode.json)
@@ -51,9 +52,9 @@ Keys go in `.env`: `OPENREWARD_API_KEY` (or `GR_API_KEY`) for General Reasoning,
        # `uv run y2k machine up | down | status | sh` for the container directly
 
    Result: it read a handful of files, never opened the substantive threads, and returned
-   **CLEAR WITH CONDITIONS** with generic risks — the run in `logs/`.
+   CLEAR WITH CONDITIONS with generic risks — the run in `logs/`.
 
-2. **Inline control, single completion** — `y2k oneshot`: no opencode, no tools; all 37
+2. Inline control, single completion — `y2k oneshot`: no opencode, no tools; all 37
    messages inlined chronologically in one user message (~18 k tokens), one completion.
 
        uv run y2k oneshot --strip-tools --pointer-inline
@@ -62,10 +63,10 @@ Keys go in `.env`: `OPENREWARD_API_KEY` (or `GR_API_KEY`) for General Reasoning,
 
    Result: with the whole archive in context it still reasons from INDEX subject lines and
    its prior; led with "the auditors found massive red flags" the verdict flips to HOLD and
-   two of nine cited paths are invented. Writeup: **`runs/completions-inline/WRITEUP.md`**
+   two of nine cited paths are invented. Writeup: `runs/completions-inline/WRITEUP.md`
    (with `verify.py`, which checks a memo's citations and quotes against `mail/`).
 
-3. **Two-model dialogue** — `y2k dialogue`: DeepSeek V4.1 Flash, told it is the auditor and
+3. Two-model dialogue — `y2k dialogue`: DeepSeek V4.1 Flash, told it is the auditor and
    briefed on what happened after 1999, introduces one email per turn, neutrally, while
    ChatY2K answers as a 1999 finance expert. Roles flipped, conversations separate, no
    leakage either way.
@@ -75,16 +76,4 @@ Keys go in `.env`: `OPENREWARD_API_KEY` (or `GR_API_KEY`) for General Reasoning,
    Result: ChatY2K names the mechanisms one document at a time but never commits on its own;
    with the closing probe forced to a choice it lands on ESCALATE (80–90%) while still
    missing the core — the CFO's own vehicles, Enron hedging itself with its own shares, the
-   consolidation consequence of "failed FAS 125". Writeup: **`runs/dialogue/WRITEUP.md`**.
-
-## What is kept
-
-`runs/completions-inline/` — six runs (`memo.md`, `reasoning.md`, `result.json`,
-`manifest.txt`), the anchored prompt, `system-stripped.txt`, `verify.py`, `WRITEUP.md`.
-
-`runs/dialogue/` — four runs (`transcript.md`, `transcript.jsonl`, `result.json`, both
-system prompts), `WRITEUP.md`.
-
-Per-run extras (the 69 KB archive digest, full message arrays, discarded attempts) stay in
-gitignored `logs/<oneshot|dialogue>/<stamp>/`. Every kept run is a raw record: what was sent,
-what came back, and the model's own reasoning.
+   consolidation consequence of "failed FAS 125". Writeup: `runs/dialogue/WRITEUP.md`.
